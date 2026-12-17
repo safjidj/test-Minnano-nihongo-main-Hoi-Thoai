@@ -117,32 +117,38 @@ function run(L,i=0,sc=0,ms=[]){G++;const me=G;stopAll();const P=plan(L),T=P.turn
         say(P.tail.map(x=>x.ja).join('　'),()=>{if(me==G)setTimeout(next,700)},oth)}
       else setTimeout(next,700)},!oth)};
   o.forEach((w,j)=>$('o'+j).onclick=()=>pick(j));
-  // Mic: continuous + kết quả tạm, chỉ chốt khi bạn im lặng ~1,7 giây (iPhone hay tự ngắt sớm nếu không làm vậy)
+  // Mic: iPhone hay ngắt phiên nghe ở chỗ ngập ngừng đầu tiên. Vì vậy: ghép chữ của nhiều phiên nghe lại (acc + live),
+  // tự mở lại phiên ngay khi bị ngắt, và chỉ chốt đáp án khi bạn im lặng ~1,2 giây (không chốt theo lúc mic ngắt).
   const start=()=>{if(d||!SR||me!=G)return;abortRC();const rc=RC=new SR();
     rc.lang='ja-JP';rc.continuous=true;rc.interimResults=true;rc.maxAlternatives=3;
-    let cands=[],tm=0,judged=0;
-    const score=()=>{const r=o.map((w,j)=>({j,s:Math.max(...cands.map(x=>Math.max(sim(x,w.ja),sim(x,w.r))))})).sort((a,b)=>b.s-a.s);
-      return{bj:r[0].j,bs:r[0].s,gap:r[0].s-(r[1]?r[1].s:0),h:cands[0]||''}};
-    const judge=()=>{clearTimeout(tm);if(judged||d||me!=G||RC!==rc||!cands.length)return;judged=1;const v=score();
+    let acc='',live='',alts=[],tm=0,t0=Date.now();
+    const cur=()=>acc+live;
+    // Điểm giống: so cả câu, và so phần đầu câu (khi bạn mới nói được một nửa mà bị ngắt)
+    const score=()=>{const txt=[cur()].concat(acc?[]:alts);
+      const r=o.map((w,j)=>{let s=0;txt.forEach(x=>{const a=nm(x);if(!a)return;
+        [w.ja,w.r].forEach(z=>{const b=nm(z);if(!b)return;s=Math.max(s,sim(a,b));
+          if(a.length<b.length&&a.length/b.length>=.4)s=Math.max(s,sim(a,b.slice(0,a.length))*.85)})});return{j,s}}).sort((x,y)=>y.s-x.s);
+      return{bj:r[0].j,bs:r[0].s,gap:r[0].s-(r[1]?r[1].s:0),h:cur()}};
+    const judge=()=>{clearTimeout(tm);if(d||me!=G||RC!==rc||!cur())return;const v=score();
       if(v.bs>=.5)pick(v.bj);
-      else{hr(`Nghe được: <b>${esc(v.h)}</b> · chưa khớp, thử lại nhé`);abortRC();mic(0);if(AUTO)setTimeout(()=>{if(me==G&&!d)start()},900)}};
+      else{hr(`Nghe được: <b>${esc(v.h)}</b> · chưa khớp, nói lại nhé`);acc='';live='';alts=[];try{rc.abort()}catch(e){}}};
+    const arm=fin=>{clearTimeout(tm);if(!cur())return;const v=score();
+      tm=setTimeout(judge,v.bs>=.9&&v.gap>=.15?500:fin?800:1200)};
     mic(1);hr('🎙️ Đang nghe... hãy đọc to một câu ở trên');
-    rc.onresult=e=>{if(me!=G||d||RC!==rc)return;tries=0;
-      const rs=[...e.results];cands=[rs.map(r=>r[0].transcript).join('')];
-      if(rs.length==1)for(let k=1;k<rs[0].length;k++)cands.push(rs[0][k].transcript);
-      hr('🎙️ <b>'+esc(cands[0])+'</b>');clearTimeout(tm);
-      const v=score(),f=rs[rs.length-1].isFinal;
-      tm=setTimeout(judge,f?200:(v.bs>=.9&&v.gap>=.15?600:1700))};
+    rc.onresult=e=>{if(me!=G||d||RC!==rc)return;tries=0;const rs=[...e.results];
+      live=rs.map(r=>r[0].transcript).join('');alts=rs.length==1?[...rs[0]].slice(1).map(a=>a.transcript):[];
+      hr('🎙️ <b>'+esc(cur())+'</b>');arm(rs[rs.length-1].isFinal)};
     rc.onerror=e=>{if(me!=G||RC!==rc)return;
       if(e.error=='not-allowed'||e.error=='service-not-allowed'){fatal=1;hr('Chưa cho phép micro. Hãy bật quyền micro (và Siri/Đọc chính tả trên iPhone) rồi chạm 🎤.')}};
-    rc.onend=()=>{if(me!=G||d||RC!==rc)return;clearTimeout(tm);
-      if(cands.length&&!judged){judge();if(d||RC!==rc)return}
-      mic(0);tries++;
-      if(!fatal&&AUTO&&tries<8)setTimeout(()=>{if(me==G&&!d&&RC===rc)start()},350);else if(!fatal)hr('Chạm 🎤 để nói tiếp')};
+    rc.onend=()=>{if(me!=G||d||RC!==rc)return;acc+=live;live='';alts=[];
+      const quick=Date.now()-t0<500;if(!acc)tries++;
+      if(fatal||tries>=8||(!AUTO&&!acc)){clearTimeout(tm);mic(0);if(!fatal)hr('Chạm 🎤 để nói tiếp');return}
+      // vẫn đang nghe: mở lại phiên mới ngay (đồng hồ im lặng vẫn chạy tiếp)
+      setTimeout(()=>{if(me!=G||d||RC!==rc)return;t0=Date.now();try{rc.start()}catch(e){RC=null;start()}},quick?400:60)};
     try{rc.start()}catch(e){hr('Chạm 🎤 để nói')}};
   $('bk').onclick=menu;
   if(SR)$('mc').onclick=()=>{if(d)return;tries=0;fatal=0;start()};
-  const go=()=>{if(me==G&&!d&&AUTO&&SR)setTimeout(start,400)};
+  const go=()=>{if(me==G&&!d&&AUTO&&SR)setTimeout(start,600)};
   if(t.npc.length){$('rp').onclick=()=>{abortRC();mic(0);say(npcTxt,go,oth)};say(npcTxt,go,oth)}else go()}
 
 function finish(L,sc,ms){const n=plan(L).turns.length,pc=sc/n,s=pc>=.9?3:pc>=.6?2:1,idx=LS.indexOf(L);
