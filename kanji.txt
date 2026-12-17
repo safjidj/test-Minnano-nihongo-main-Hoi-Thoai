@@ -1,0 +1,247 @@
+// Mỗi dòng: 漢字|かな|nghĩa tiếng Việt
+// Dòng "# Cấp > Nhóm" bắt đầu một nhóm mới (ví dụ: # N5 > Số đếm, # Minna > Bài 1)
+# N5 > Số đếm
+一|いち|một
+二|に|hai
+三|さん|ba
+四|よん|bốn
+五|ご|năm
+六|ろく|sáu
+七|なな|bảy
+八|はち|tám
+九|きゅう|chín
+十|じゅう|mười
+百|ひゃく|trăm
+千|せん|nghìn
+万|まん|vạn, mười nghìn
+円|えん|yên (tiền Nhật)
+# N5 > Thời gian
+日|ひ / にち|ngày, mặt trời
+月|つき|tháng, mặt trăng
+年|とし / ねん|năm
+時|じ|giờ
+分|ふん|phút
+半|はん|một nửa
+今|いま|bây giờ
+前|まえ|trước
+後|あと|sau
+毎|まい|mỗi
+週|しゅう|tuần
+間|あいだ|giữa, khoảng
+# N5 > Thiên nhiên
+火|ひ|lửa
+水|みず|nước
+木|き|cây
+金|きん|vàng, tiền
+土|つち|đất
+山|やま|núi
+川|かわ|sông
+田|た|ruộng lúa
+花|はな|hoa
+雨|あめ|mưa
+空|そら|bầu trời
+天|てん|trời
+気|き|khí, tinh thần
+石|いし|đá
+林|はやし|rừng thưa
+犬|いぬ|con chó
+# N5 > Con người
+人|ひと|người
+男|おとこ|đàn ông
+女|おんな|phụ nữ
+子|こ|đứa trẻ
+父|ちち|cha
+母|はは|mẹ
+友|とも|bạn
+生|せい|sinh, sống
+学|がく|học
+校|こう|trường
+名|な|tên
+口|くち|miệng
+目|め|mắt
+耳|みみ|tai
+手|て|tay
+足|あし|chân
+# N5 > Tính từ & phương hướng
+上|うえ|trên
+下|した|dưới
+中|なか|trong, giữa
+右|みぎ|bên phải
+左|ひだり|bên trái
+東|ひがし|phía đông
+西|にし|phía tây
+南|みなみ|phía nam
+北|きた|phía bắc
+外|そと|bên ngoài
+大|おおきい|to, lớn
+小|ちいさい|nhỏ
+高|たかい|cao, đắt
+安|やすい|rẻ, yên ổn
+長|ながい|dài
+新|あたらしい|mới
+古|ふるい|cũ
+多|おおい|nhiều
+少|すくない|ít
+白|しろ|màu trắng
+# N5 > Động từ & đời sống
+食|たべる|ăn
+飲|のむ|uống
+見|みる|nhìn, xem
+行|いく|đi
+来|くる|đến
+出|でる|đi ra
+入|はいる|đi vào
+立|たつ|đứng
+休|やすむ|nghỉ
+買|かう|mua
+読|よむ|đọc
+書|かく|viết
+聞|きく|nghe
+話|はなす|nói chuyện
+言|いう|nói
+会|あう|gặp
+国|くに|đất nước
+車|くるま|xe hơi
+電|でん|điện
+駅|えき|nhà ga
+本|ほん|sách
+語|ご|ngôn ngữ
+# N4 > Nơi chốn
+地|ち|đất, địa
+町|まち|thị trấn
+村|むら|làng
+市|し|thành phố
+室|しつ|phòng
+部|ぶ|bộ phận
+屋|や|nhà, cửa hàng
+店|みせ|cửa hàng
+家|いえ|nhà
+院|いん|viện
+銀|ぎん|bạc
+場|ば|nơi chốn
+公|こう|công cộng
+園|えん|vườn
+海|うみ|biển
+世|せ|thế giới
+# N4 > Đời sống
+魚|さかな|cá
+肉|にく|thịt
+茶|ちゃ|trà
+飯|めし|cơm
+朝|あさ|buổi sáng
+昼|ひる|buổi trưa
+夜|よる|buổi tối
+春|はる|mùa xuân
+夏|なつ|mùa hạ
+秋|あき|mùa thu
+冬|ふゆ|mùa đông
+色|いろ|màu sắc
+赤|あか|màu đỏ
+青|あお|màu xanh
+黒|くろ|màu đen
+# N4 > Động từ & tính từ
+思|おもう|nghĩ
+知|しる|biết
+使|つかう|dùng
+作|つくる|làm, tạo
+持|もつ|cầm, mang
+開|あける|mở
+閉|しめる|đóng
+教|おしえる|dạy
+強|つよい|mạnh
+弱|よわい|yếu
+力|ちから|sức lực
+早|はやい|sớm
+近|ちかい|gần
+遠|とおい|xa
+重|おもい|nặng
+軽|かるい|nhẹ
+明|あかるい|sáng
+暗|くらい|tối
+悪|わるい|xấu
+正|ただしい|đúng
+同|おなじ|giống nhau
+# Minna > Bài 1
+私|わたし|tôi
+先生|せんせい|giáo viên
+学生|がくせい|học sinh, sinh viên
+会社員|かいしゃいん|nhân viên công ty
+医者|いしゃ|bác sĩ
+大学|だいがく|đại học
+日本|にほん|Nhật Bản
+中国|ちゅうごく|Trung Quốc
+# Minna > Bài 2
+辞書|じしょ|từ điển
+雑誌|ざっし|tạp chí
+新聞|しんぶん|báo
+手帳|てちょう|sổ tay
+鉛筆|えんぴつ|bút chì
+鞄|かばん|cặp, túi
+傘|かさ|cái ô
+靴|くつ|giày
+時計|とけい|đồng hồ
+# Minna > Bài 3
+教室|きょうしつ|lớp học
+食堂|しょくどう|nhà ăn
+会議室|かいぎしつ|phòng họp
+部屋|へや|căn phòng
+階段|かいだん|cầu thang
+電話|でんわ|điện thoại
+# Minna > Bài 4
+起きる|おきる|thức dậy
+寝る|ねる|ngủ
+働く|はたらく|làm việc
+勉強|べんきょう|học tập
+銀行|ぎんこう|ngân hàng
+郵便局|ゆうびんきょく|bưu điện
+図書館|としょかん|thư viện
+美術館|びじゅつかん|bảo tàng mỹ thuật
+# Minna > Bài 5
+帰る|かえる|trở về
+電車|でんしゃ|tàu điện
+飛行機|ひこうき|máy bay
+自転車|じてんしゃ|xe đạp
+歩く|あるく|đi bộ
+友達|ともだち|bạn bè
+家族|かぞく|gia đình
+誕生日|たんじょうび|sinh nhật
+# Minna > Bài 6
+吸う|すう|hút
+撮る|とる|chụp (ảnh)
+手紙|てがみ|thư
+写真|しゃしん|bức ảnh
+映画|えいが|phim
+公園|こうえん|công viên
+# Minna > Bài 7
+切る|きる|cắt
+送る|おくる|gửi
+貰う|もらう|nhận
+貸す|かす|cho mượn
+借りる|かりる|mượn
+習う|ならう|học (từ ai đó)
+荷物|にもつ|hành lý
+# Minna > Bài 8
+綺麗|きれい|đẹp, sạch sẽ
+静か|しずか|yên tĩnh
+有名|ゆうめい|nổi tiếng
+元気|げんき|khỏe mạnh
+天気|てんき|thời tiết
+低い|ひくい|thấp
+# Minna > Bài 9
+好き|すき|thích
+嫌い|きらい|ghét
+上手|じょうず|giỏi
+下手|へた|kém
+料理|りょうり|món ăn, nấu ăn
+音楽|おんがく|âm nhạc
+絵|え|bức tranh
+歌|うた|bài hát
+野球|やきゅう|bóng chày
+約束|やくそく|lời hứa, cuộc hẹn
+時間|じかん|thời gian
+# Minna > Bài 10
+猫|ねこ|con mèo
+箱|はこ|cái hộp
+後ろ|うしろ|phía sau
+隣|となり|bên cạnh
+近く|ちかく|gần đây

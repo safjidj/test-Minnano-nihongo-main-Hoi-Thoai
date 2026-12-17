@@ -1,0 +1,16 @@
+{
+  "name": "sakura",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sakura-db",
+      "database_id": "535e8d1c-4299-484e-9241-bbfaf85d0a89"
+    }
+  ]
+}
