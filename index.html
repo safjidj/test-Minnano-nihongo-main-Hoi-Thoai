@@ -289,6 +289,13 @@ function settings() {
   sec('🔔 Âm thanh', [['snd', '🔔 Âm thanh hiệu ứng'], ['voice', '🗣️ Giọng khen và đọc to'], ['bgm', '🎵 Nhạc nền (trong trò chơi)']]
     .map(([k, t]) => el('button', '', `${t}: ${S[k] ? 'Bật' : 'Tắt'}`, () => { S[k] = !S[k]; save(); settings(); }))
     .concat(el('button', '', `🔊 Tự đọc từ vựng: ${AUTO() ? 'Bật' : 'Tắt'}`, () => { try { localStorage.setItem('auto', AUTO() ? '0' : '1'); } catch (e) {} settings(); })));
+  const vg = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    vs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    vrole = () => vg('mnnRole', 'mai') === 'other' ? 'other' : 'mai';
+  sec('🎭 Vai hội thoại (luyện nói)', [
+    el('button', '', `🎭 Bạn đóng vai: <b>${vrole() === 'mai' ? 'マイ (Mai)' : '田中 / 受付 (người kia)'}</b><small style="display:block;color:var(--sub)">Chạm để đổi vai. Vai マイ trả lời lời của 田中; vai 田中 / 受付 trả lời lời của マイ.</small>`, () => { vs('mnnRole', vrole() === 'mai' ? 'other' : 'mai'); settings(); }),
+    el('button', '', `🎤 Tự mở mic sau khi nghe: ${vg('mnnMic', true) ? 'Bật' : 'Tắt'}`, () => { vs('mnnMic', !vg('mnnMic', true)); settings(); }),
+    el('button', 'main', '🛍️ Vào luyện hội thoại', () => { location.href = 'hoithoai.html'; })]);
   sec('📊 Kết quả', [el('button', '', '📊 Bảng kết quả của tôi', board)]);
   sec('🌷 Dữ liệu từ vựng', [el('button', '', '🌷 Nhập nhiều bài một lúc', () => io(false)), el('button', '', '🌷 Xuất từ đã nhập trên máy này', () => io(true))]);
   bar(el('button', 'main', 'Trang chính', home));

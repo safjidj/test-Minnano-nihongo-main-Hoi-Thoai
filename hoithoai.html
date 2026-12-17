@@ -40,10 +40,13 @@ const $=id=>document.getElementById(id),st=$('st');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shuf=a=>a.slice().sort(()=>Math.random()-.5);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const MALE=/ichiro|otoya|keita|takumi|hattori|ryu|male|男/i;
+const MALE=/ichiro|otoya|keita|takumi|hattori|ryu|male|男/i,FEM=/kyoko|nanami|haruka|mizuki|sayaka|o-ren|ayumi|female|女/i;
 const lg=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let LS=[],ALL=[],G=0,SK=0,RC=null,BEST=lg('mnnVai',{}),AUTO=lg('mnnMic',true);
+// ROLE: 'mai' = bạn đóng vai マイ; 'other' = bạn đóng vai 田中 / 受付 (đổi trong Cài đặt của trang chính hoặc ở menu này)
+let LS=[],G=0,SK=0,RC=null,BEST=lg('mnnVai',{}),AUTO=lg('mnnMic',true),ROLE=lg('mnnRole','mai')==='other'?'other':'mai';
+const isMe=x=>ROLE==='mai'?x.sp==='マイ':x.sp!=='マイ';
+const bkey=L=>ROLE==='mai'?L.id:L.id+':o';
 
 // --- So khớp giọng nói: bỏ dấu câu, đổi katakana -> hiragana, tính độ giống (Levenshtein) ---
 const nm=s=>s.replace(/[\s。、？！?!,.・]/g,'').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
@@ -51,86 +54,106 @@ function sim(a,b){a=nm(a);b=nm(b);const m=a.length,n=b.length;if(!m||!n)return 0
   for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=c}
   return 1-p[n]/Math.max(m,n)}
 
-// --- Giọng đọc (ưu tiên giọng nam). cb chỉ chạy nếu chưa có câu đọc mới hơn ---
-function say(t,cb){const k=++SK;let f=0;const fin=()=>{if(!f){f=1;if(k===SK&&cb)cb()}};
+// --- Giọng đọc: nam (田中/受付) hoặc nữ (マイ). cb chỉ chạy nếu chưa có câu đọc mới hơn ---
+function say(t,cb,fem){const k=++SK;let f=0;const fin=()=>{if(!f){f=1;if(k===SK&&cb)cb()}};
   try{const s=speechSynthesis,u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.85;
-    const vs=s.getVoices().filter(v=>/^ja/i.test(v.lang)),m=vs.find(v=>MALE.test(v.name));
-    if(m)u.voice=m;else{if(vs[0])u.voice=vs[0];u.pitch=.6}
+    const vs=s.getVoices().filter(v=>/^ja/i.test(v.lang));
+    if(fem){const m=vs.find(v=>FEM.test(v.name));if(m)u.voice=m;else{if(vs[0])u.voice=vs[0];u.pitch=1.15}}
+    else{const m=vs.find(v=>MALE.test(v.name));if(m)u.voice=m;else{if(vs[0])u.voice=vs[0];u.pitch=.6}}
     u.onend=fin;u.onerror=fin;s.cancel();setTimeout(()=>s.speak(u),80);setTimeout(fin,t.length*300+2500)}catch(e){fin()}}
 const stopAll=()=>{SK++;try{speechSynthesis.cancel()}catch(e){}abortRC()};
 function abortRC(){const r=RC;RC=null;try{r&&r.abort()}catch(e){}}
 const shake=el=>{if(!el)return;el.classList.remove('sh');void el.offsetWidth;el.classList.add('sh')};
 
-// --- Đọc hoithoai.txt: "# M1|tên" rồi các dòng "田中|câu" (người kia) hoặc "マイ|câu|gợi ý|cách đọc" (lượt của bạn) ---
-function parse(t){const o=[];let c=null,buf=[];const end=()=>{if(c)c.tail=buf;buf=[]};
+// --- Đọc hoithoai.txt: "# M1|tên" rồi các dòng "người nói|câu|gợi ý tiếng Việt|cách đọc" ---
+function parse(t){const o=[];let c=null;
   for(let l of t.split(/\r?\n/)){l=l.trim();if(!l||l.startsWith('//'))continue;
-    if(l[0]=='#'){end();const p=l.slice(1).split('|');c={id:p[0].trim(),title:(p[1]||'').trim(),turns:[],tail:[],me:[]};o.push(c);continue}
-    const p=l.split('|').map(s=>s.trim());if(!c||p.length<2||!p[1])continue;
-    if(p[0]==='マイ'&&p.length>=4){const x={ja:p[1],vi:p[2],r:p[3]};c.turns.push({...x,npc:buf});c.me.push(x);buf=[]}
-    else buf.push({sp:p[0],ja:p[1]})}
-  end();return o.filter(x=>x.turns.length)}
+    if(l[0]=='#'){const p=l.slice(1).split('|');c={id:p[0].trim(),title:(p[1]||'').trim(),lines:[]};o.push(c);continue}
+    const p=l.split('|').map(s=>s.trim());if(c&&p.length>=4&&p[1])c.lines.push({sp:p[0],ja:p[1],vi:p[2],r:p[3]})}
+  return o.filter(x=>x.lines.length)}
+// Lượt của bạn = các dòng của vai bạn chọn; dòng của người kia đứng trước mỗi lượt là lời họ nói. Dòng cuối của người kia = "tail"
+function plan(L){const turns=[],me=[];let buf=[];
+  L.lines.forEach(x=>{if(isMe(x)){turns.push({...x,npc:buf});me.push(x);buf=[]}else buf.push(x)});
+  return{turns,tail:buf,me}}
+const allMe=()=>LS.flatMap(L=>L.lines.filter(isMe));
+const roleName=()=>ROLE==='mai'?'マイ':'田中 / 受付';
 
 // --- Danh sách bài ---
 function menu(){G++;stopAll();
-  const row=(L,i)=>`<button data-i="${i}">${esc(L.id)} · ${esc(L.title)} <span style="color:var(--sub)">· ${L.turns.length} lượt${BEST[L.id]?' · '+'⭐'.repeat(BEST[L.id]):''}</span></button>`;
+  const row=(L,i)=>`<button data-i="${i}">${esc(L.id)} · ${esc(L.title)} <span style="color:var(--sub)">· ${plan(L).turns.length} lượt${BEST[bkey(L)]?' · '+'⭐'.repeat(BEST[bkey(L)]):''}</span></button>`;
   const sec=(n,a,b)=>`<h2>${n}</h2>`+LS.map((L,i)=>i>=a&&i<b?row(L,i):'').join('');
-  st.innerHTML=`<p class="t">Bạn đóng vai <b>マイ</b>. Nghe anh Tanaka nói, rồi <b>đọc to</b> một trong 3 câu trả lời — không cần chạm.</p>`
+  st.innerHTML=`<p class="t">Bạn đóng vai <b>${roleName()}</b>. Nghe người kia nói, rồi <b>đọc to</b> một trong 3 câu trả lời — không cần chạm.</p>`
+    +`<button id="rl" class="c">🎭 Vai của bạn: <b>${roleName()}</b> · chạm để đổi</button>`
     +(SR?`<button id="tg" class="c">🎤 Tự mở mic sau khi nghe: <b>${AUTO?'Bật':'Tắt'}</b></button>`
         :`<div class="npc">⚠️ Trình duyệt này không nhận giọng nói. Vẫn chơi được bằng cách chạm chọn. Dùng Chrome, Edge hoặc Safari mới để nói.</div>`)
     +sec('N5 · Bài 1–25',0,25)+sec('N4 · Bài 26–50',25,50);
   st.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>run(LS[+b.dataset.i]));
+  $('rl').onclick=()=>{ROLE=ROLE==='mai'?'other':'mai';sv('mnnRole',ROLE);menu()};
   const tg=$('tg');if(tg)tg.onclick=()=>{AUTO=!AUTO;sv('mnnMic',AUTO);menu()}}
 
 // --- Chơi một bài: mỗi lượt = người kia nói -> bạn đọc to câu trả lời (hoặc chạm) ---
-function run(L,i=0,sc=0,ms=[]){G++;const me=G;stopAll();const T=L.turns;
+function run(L,i=0,sc=0,ms=[]){G++;const me=G;stopAll();const P=plan(L),T=P.turns;
   if(i>=T.length)return finish(L,sc,ms);
-  const t=T[i];let ds=shuf(L.me.filter(x=>x.ja!==t.ja)).slice(0,2);
-  if(ds.length<2)ds=ds.concat(shuf(ALL.filter(x=>x.ja!==t.ja&&!ds.includes(x))).slice(0,2-ds.length));
-  const o=shuf([t].concat(ds));let d=0,tries=0,fatal=0;
+  const t=T[i];let ds=shuf(P.me.filter(x=>x.ja!==t.ja)).slice(0,2);
+  if(ds.length<2)ds=ds.concat(shuf(allMe().filter(x=>x.ja!==t.ja&&!ds.includes(x))).slice(0,2-ds.length));
+  const o=shuf([t].concat(ds)),oth=ROLE==='mai'?0:1;let d=0,tries=0,fatal=0,g1=0;
   const npcTxt=t.npc.map(x=>x.ja).join('　');
+  const bub=a=>a.map(x=>`<div class="npc"><small>${esc(x.sp)}</small> ${esc(x.ja)}</div>`).join('');
   st.innerHTML=`<div class="top"><button id="bk" class="c">← Danh sách bài</button>${t.npc.length?'<button id="rp" class="c">🔊 Nghe lại</button>':''}</div>`
-    +`<p class="t">${esc(L.id)} · ${esc(L.title)} · lượt ${i+1}/${T.length}</p><div class="bar"><i style="width:${i/T.length*100}%"></i></div>`
-    +(t.npc.length?t.npc.map(x=>`<div class="npc"><small>${esc(x.sp)}</small> ${esc(x.ja)}</div>`).join(''):'<div class="npc" style="color:var(--sub)">🎬 Bạn là người mở lời trước</div>')
+    +`<p class="t">${esc(L.id)} · ${esc(L.title)} · lượt ${i+1}/${T.length} · bạn là <b>${roleName()}</b></p><div class="bar"><i style="width:${i/T.length*100}%"></i></div>`
+    +(t.npc.length?bub(t.npc):'<div class="npc" style="color:var(--sub)">🎬 Bạn là người mở lời trước</div>')
     +`<p class="q">${esc(t.vi)}</p>`+o.map((w,j)=>`<button id="o${j}" class="c">${esc(w.ja)}</button>`).join('')
     +`<div class="hr" id="hr"></div>`+(SR?'<button id="mc" class="c">🎤 Chạm để nói</button>':'');
   const hr=h=>{const e=$('hr');if(e)e.innerHTML=h};
   const mic=on=>{const b=$('mc');if(b)b.textContent=on?'🎙️ Đang nghe...':'🎤 Chạm để nói'};
   hr(SR?'':'Trình duyệt này không nhận giọng nói. Hãy chạm để chọn.');
-  const next=()=>run(L,i+1,sc+(g1?1:0),g1?ms:ms.concat([t]));let g1=0;
+  const next=()=>run(L,i+1,sc+(g1?1:0),g1?ms:ms.concat([t]));
   const pick=j=>{if(d)return;d=1;abortRC();mic(0);g1=o[j]===t?1:0;
     o.forEach((v,k)=>{if(v===t)$('o'+k).classList.add('ok');else if(k===j)$('o'+k).classList.add('no')});
     if(!g1)shake($('o'+j));hr(g1?'✅ Đúng rồi!':'❌ Câu đúng đã tô xanh');
     st.insertAdjacentHTML('beforeend',`<div class="npc" style="text-align:center;font-size:.9rem;color:var(--sub)">${esc(t.r)}</div>`);
     say(t.ja,()=>{if(me!=G)return;
-      if(i==T.length-1&&L.tail.length){
-        st.insertAdjacentHTML('beforeend',L.tail.map(x=>`<div class="npc"><small>${esc(x.sp)}</small> ${esc(x.ja)}</div>`).join(''));
-        say(L.tail.map(x=>x.ja).join('　'),()=>{if(me==G)setTimeout(next,700)})
-      }else setTimeout(next,700)})};
+      if(i==T.length-1&&P.tail.length){st.insertAdjacentHTML('beforeend',bub(P.tail));
+        say(P.tail.map(x=>x.ja).join('　'),()=>{if(me==G)setTimeout(next,700)},oth)}
+      else setTimeout(next,700)},!oth)};
   o.forEach((w,j)=>$('o'+j).onclick=()=>pick(j));
-  const start=()=>{if(d||!SR||me!=G)return;abortRC();const rc=RC=new SR();rc.lang='ja-JP';rc.maxAlternatives=5;rc.interimResults=false;
+  // Mic: continuous + kết quả tạm, chỉ chốt khi bạn im lặng ~1,7 giây (iPhone hay tự ngắt sớm nếu không làm vậy)
+  const start=()=>{if(d||!SR||me!=G)return;abortRC();const rc=RC=new SR();
+    rc.lang='ja-JP';rc.continuous=true;rc.interimResults=true;rc.maxAlternatives=3;
+    let cands=[],tm=0,judged=0;
+    const score=()=>{const r=o.map((w,j)=>({j,s:Math.max(...cands.map(x=>Math.max(sim(x,w.ja),sim(x,w.r))))})).sort((a,b)=>b.s-a.s);
+      return{bj:r[0].j,bs:r[0].s,gap:r[0].s-(r[1]?r[1].s:0),h:cands[0]||''}};
+    const judge=()=>{clearTimeout(tm);if(judged||d||me!=G||RC!==rc||!cands.length)return;judged=1;const v=score();
+      if(v.bs>=.5)pick(v.bj);
+      else{hr(`Nghe được: <b>${esc(v.h)}</b> · chưa khớp, thử lại nhé`);abortRC();mic(0);if(AUTO)setTimeout(()=>{if(me==G&&!d)start()},900)}};
     mic(1);hr('🎙️ Đang nghe... hãy đọc to một câu ở trên');
-    rc.onresult=e=>{if(me!=G||d||RC!==rc)return;tries=0;const al=[...e.results[0]].map(x=>x.transcript);let bj=-1,bs=0;
-      o.forEach((w,j)=>{const v=Math.max(...al.map(x=>Math.max(sim(x,w.ja),sim(x,w.r))));if(v>bs){bs=v;bj=j}});
-      if(bj>=0&&bs>=.5)pick(bj);else hr(`Nghe được: <b>${esc(al[0]||'')}</b> · chưa khớp, thử lại nhé`)};
+    rc.onresult=e=>{if(me!=G||d||RC!==rc)return;tries=0;
+      const rs=[...e.results];cands=[rs.map(r=>r[0].transcript).join('')];
+      if(rs.length==1)for(let k=1;k<rs[0].length;k++)cands.push(rs[0][k].transcript);
+      hr('🎙️ <b>'+esc(cands[0])+'</b>');clearTimeout(tm);
+      const v=score(),f=rs[rs.length-1].isFinal;
+      tm=setTimeout(judge,f?200:(v.bs>=.9&&v.gap>=.15?600:1700))};
     rc.onerror=e=>{if(me!=G||RC!==rc)return;
       if(e.error=='not-allowed'||e.error=='service-not-allowed'){fatal=1;hr('Chưa cho phép micro. Hãy bật quyền micro (và Siri/Đọc chính tả trên iPhone) rồi chạm 🎤.')}};
-    rc.onend=()=>{if(me!=G||d||RC!==rc)return;mic(0);tries++;
+    rc.onend=()=>{if(me!=G||d||RC!==rc)return;clearTimeout(tm);
+      if(cands.length&&!judged){judge();if(d||RC!==rc)return}
+      mic(0);tries++;
       if(!fatal&&AUTO&&tries<8)setTimeout(()=>{if(me==G&&!d&&RC===rc)start()},350);else if(!fatal)hr('Chạm 🎤 để nói tiếp')};
     try{rc.start()}catch(e){hr('Chạm 🎤 để nói')}};
   $('bk').onclick=menu;
   if(SR)$('mc').onclick=()=>{if(d)return;tries=0;fatal=0;start()};
-  const go=()=>{if(me==G&&!d&&AUTO&&SR)setTimeout(start,250)};
-  if(t.npc.length){$('rp').onclick=()=>{abortRC();mic(0);say(npcTxt,go)};say(npcTxt,go)}else go()}
+  const go=()=>{if(me==G&&!d&&AUTO&&SR)setTimeout(start,400)};
+  if(t.npc.length){$('rp').onclick=()=>{abortRC();mic(0);say(npcTxt,go,oth)};say(npcTxt,go,oth)}else go()}
 
-function finish(L,sc,ms){const n=L.turns.length,pc=sc/n,s=pc>=.9?3:pc>=.6?2:1,idx=LS.indexOf(L);
-  BEST[L.id]=Math.max(BEST[L.id]||0,s);sv('mnnVai',BEST);
-  st.innerHTML=`<div class="big">${pc>=.9?'🌸':pc>=.6?'👍':'💪'}</div><div class="q">${esc(L.id)} · ${sc}/${n} · ${'⭐'.repeat(s)}</div>`
+function finish(L,sc,ms){const n=plan(L).turns.length,pc=sc/n,s=pc>=.9?3:pc>=.6?2:1,idx=LS.indexOf(L);
+  BEST[bkey(L)]=Math.max(BEST[bkey(L)]||0,s);sv('mnnVai',BEST);
+  st.innerHTML=`<div class="big">${pc>=.9?'🌸':pc>=.6?'👍':'💪'}</div><div class="q">${esc(L.id)} · ${roleName()} · ${sc}/${n} · ${'⭐'.repeat(s)}</div>`
     +(ms.length?'<p class="t">Câu cần ôn:</p>'+ms.map(x=>`<div class="npc" style="font-size:.9rem">${esc(x.vi)}<br><b>${esc(x.ja)}</b><br><span style="color:var(--sub)">${esc(x.r)}</span></div>`).join(''):'<p class="t">Hoàn hảo!</p>')
     +'<button id="a1" class="c pk">🔁 Chơi lại bài này</button>'+(idx<LS.length-1?'<button id="a3" class="c">▶️ Bài tiếp theo</button>':'')+'<button id="a2" class="c">📋 Danh sách bài</button>';
   $('a1').onclick=()=>run(L);$('a2').onclick=menu;if($('a3'))$('a3').onclick=()=>run(LS[idx+1]);
-  say(pc>=.9?'すごい！':'がんばって！')}
+  say(pc>=.9?'すごい！':'がんばって！',null,ROLE==='mai')}
 
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}catch(e){}
-fetch('hoithoai.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{LS=parse(t);ALL=LS.flatMap(l=>l.me);menu()})
+fetch('hoithoai.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{LS=parse(t);menu()})
   .catch(()=>{st.innerHTML='<p class="t">Chưa tải được hoithoai.txt</p>'});
 </script></main></body></html>
