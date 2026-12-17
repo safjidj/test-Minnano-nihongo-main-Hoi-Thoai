@@ -166,7 +166,7 @@ const SEC = [
 let LAST = 133; const PASS = 90;
 const PID = () => { try { return (JSON.parse(localStorage.getItem('player')) || {}).id || ''; } catch (e) { return ''; } };
 const ld = n => { try { return JSON.parse(localStorage.getItem(n + ':' + PID())) || {}; } catch (e) { return {}; } };
-const sv = (n, o) => { try { localStorage.setItem(n + ':' + PID(), JSON.stringify(o)); } catch (e) {} };
+const sv = (n, o) => { try { localStorage.setItem(n + ':' + PID(), JSON.stringify(o)); } catch (e) {} if (n === 'scores' || n === 'wrong') pushSoon(); };
 try { ['scores', 'wrong'].forEach(n => { const v = localStorage.getItem(n); if (v) { localStorage.setItem(n + ':' + PID(), v); localStorage.removeItem(n); } }); } catch (e) {}
 const LOCK = false; // đặt true để khoá các bài sau FREE bài đầu mỗi phần
 const FREE = 5; // số bài học thử ở mỗi phần
@@ -212,7 +212,39 @@ function speakAll(list) {
 
 let S = {};
 function loadS() { try { S = JSON.parse(localStorage.getItem('kq:' + PID())) || {}; } catch (e) { S = {}; } S.xp = S.xp || 0; S.best = S.best || 0; S.snd = S.snd !== false; S.voice = S.voice !== false; S.bgm = S.bgm !== false; S.gifts = S.gifts || 0; S.inv = S.inv || []; S.streak = S.streak || 0; S.last = S.last || ''; S.dr = S.dr || 0; S.dq = !!S.dq; }
-const save = () => { try { localStorage.setItem('kq:' + PID(), JSON.stringify(S)); } catch (e) {} };
+const save = () => { S.t = Date.now(); try { localStorage.setItem('kq:' + PID(), JSON.stringify(S)); } catch (e) {} pushSoon(); };
+// ===== Đồng bộ hồ sơ với máy chủ: cấp độ, điểm, hộp quà, bộ sưu tập, chuỗi ngày, kết quả từng bài =====
+// Nhờ vậy đổi máy (iPhone, máy tính, Safari / ứng dụng trên màn hình chính) vẫn thấy đủ dữ liệu của cùng một người chơi.
+const VER = 'v12';
+let psT = 0, pOK = '', pLast = 0;
+const onHome = () => !$.classList.contains('kg') && /Học tiếng Nhật/.test(($.querySelector('h1') || {}).textContent || '');
+const profData = () => ({s: {xp: S.xp, best: S.best, inv: S.inv, gifts: S.gifts, streak: S.streak, last: S.last, dr: S.dr, dq: S.dq, lh: S.lh}, scores, wrong, t: S.t || 0});
+function pushSoon() { clearTimeout(psT); psT = setTimeout(() => pushProfile(), 2500); }
+function pushProfile(keep) {
+  const me = player(); if (!me || pOK !== me.id) return; clearTimeout(psT);
+  const body = JSON.stringify({id: me.id, secret: me.secret, data: profData()});
+  try { fetch('/api/profilesave', {method: 'POST', headers: {'content-type': 'application/json'}, body, keepalive: !!keep && body.length < 60000}).catch(() => {}); } catch (e) {}
+}
+function mergeProfile(j) {
+  const D = j.data || {}, R = D.s || {}, newer = (D.t || 0) > (S.t || 0);
+  S.xp = Math.max(S.xp, R.xp | 0, j.xp | 0); S.best = Math.max(S.best, R.best | 0);
+  S.inv = [...new Set([...(S.inv || []), ...(R.inv || [])])].sort((a, b) => a - b);
+  if (newer) ['gifts', 'streak', 'last', 'dr', 'dq', 'lh'].forEach(k => { if (R[k] !== undefined) S[k] = R[k]; });
+  const rs = D.scores || {}; Object.keys(rs).forEach(L => { const a = scores[L] || [0, 0], b = rs[L] || [0, 0]; scores[L] = [Math.max(a[0] || 0, b[0] || 0), Math.max(a[1] || 0, b[1] || 0)]; });
+  if (newer && D.wrong) { wrong = D.wrong; saveWrong(); }
+  S.t = Math.max(S.t || 0, D.t || 0);
+  try { localStorage.setItem('kq:' + PID(), JSON.stringify(S)); } catch (e) {} sv('scores', scores);
+}
+function pullProfile(cb) {
+  const me = player(); if (!me) { cb && cb(false); return; }
+  api('profile', {id: me.id, secret: me.secret}).then(j => {
+    const cur = player(); if (!cur || cur.id !== me.id) { cb && cb(false); return; }
+    mergeProfile(j); pOK = me.id; pLast = Date.now(); pushSoon(); if (onHome()) home(); cb && cb(true);
+  }).catch(() => { cb && cb(false); });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) pushProfile(1); else if (onHome() && Date.now() - pLast > 30000) pullProfile(); });
+addEventListener('pagehide', () => pushProfile(1));
+
 const lvOf = x => Math.floor(Math.sqrt(x / 50)) + 1;
 const TITLES = ['Tập sự', 'Học trò', 'Nhẫn giả 忍者', 'Võ sĩ 侍', 'Tướng quân 将軍', 'Huyền thoại'];
 const title = lv => TITLES[Math.min((lv - 1) >> 1, 5)];
@@ -297,6 +329,15 @@ function settings() {
     el('button', '', `🎤 Tự mở mic sau khi nghe: ${vg('mnnMic', true) ? 'Bật' : 'Tắt'}`, () => { vs('mnnMic', !vg('mnnMic', true)); settings(); }),
     el('button', 'main', '🛍️ Vào luyện hội thoại', () => { location.href = 'hoithoai.html'; })]);
   sec('📊 Kết quả', [el('button', '', '📊 Bảng kết quả của tôi', board)]);
+  sec('🔄 Đồng bộ và phiên bản', [
+    el('button', '', me ? `🔄 Đồng bộ hồ sơ ngay<small style="display:block;color:var(--sub)">Cấp độ, điểm, hộp quà, bộ sưu tập, kết quả từng bài</small>` : '🔄 Đồng bộ hồ sơ (cần viết tên trước)', () => {
+      if (!me) { pick(); return; }
+      pullProfile(ok => { if (ok) { pushProfile(); alert(`Đã đồng bộ ✅\nCấp ${lvOf(S.xp)} · ${S.xp} điểm · ${S.inv.length}/${ITEMS.length} món quà`); settings(); } else alert('Chưa kết nối được máy chủ, thử lại sau nhé.'); });
+    }),
+    el('button', '', `🆕 Phiên bản ${VER}<small style="display:block;color:var(--sub)">Chạm để xoá bộ nhớ tạm và tải bản mới nhất (không mất dữ liệu học)</small>`, async () => {
+      try { (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister()); (await caches.keys()).forEach(k => caches.delete(k)); } catch (e) {}
+      location.reload();
+    })]);
   sec('🌷 Dữ liệu từ vựng', [el('button', '', '🌷 Nhập nhiều bài một lúc', () => io(false)), el('button', '', '🌷 Xuất từ đã nhập trên máy này', () => io(true))]);
   bar(el('button', 'main', 'Trang chính', home));
 }
@@ -433,7 +474,7 @@ function home() {
 const player = () => { try { return JSON.parse(localStorage.getItem('player')); } catch (e) { return null; } };
 const players = () => { try { const l = JSON.parse(localStorage.getItem('players')) || [], m = player(); if (m && !l.some(x => x.id === m.id)) l.push(m); return l; } catch (e) { return []; } };
 const setPlayer = o => { try { const l = players().filter(x => x.id !== o.id); l.push(o); localStorage.setItem('players', JSON.stringify(l)); localStorage.setItem('player', JSON.stringify(o)); } catch (e) {} };
-const loadLocal = () => { scores = ld('scores'); wrong = ld('wrong'); loadS(); };
+const loadLocal = () => { scores = ld('scores'); wrong = ld('wrong'); loadS(); pullProfile(); };
 const adopt = id => { try { if (players().length) return; ['scores', 'wrong'].forEach(n => { const v = localStorage.getItem(n + ':'); if (v) localStorage.setItem(n + ':' + id, v); }); } catch (e) {} };
 const api = (p, body) => fetch('/api/' + p, body ? {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)} : {}).then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || r.status); return j; }));
 let pend = []; try { pend = JSON.parse(localStorage.getItem('pend')) || []; } catch (e) {}
@@ -734,8 +775,16 @@ function show() {
   bar(el('button', '', '🏠 Thoát bài', () => { if (confirm('Thoát bài kiểm tra này?')) qb(); }));
 }
 
-Promise.all(['vocab.txt', 'giaotiep.txt', 'kanji.txt'].map(f => fetch(f).then(r => r.ok ? r.text() : '').catch(() => ''))).then(a => { parse(a[0], base, 0); parse(a[1], base, 0); KT = a[2]; loadKanji(KT); }).finally(() => { rollDay(); home(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+Promise.all(['vocab.txt', 'giaotiep.txt', 'kanji.txt'].map(f => fetch(f).then(r => r.ok ? r.text() : '').catch(() => ''))).then(a => { parse(a[0], base, 0); parse(a[1], base, 0); KT = a[2]; loadKanji(KT); }).finally(() => { rollDay(); home(); pullProfile(); });
+if ('serviceWorker' in navigator) {
+  // Luôn kiểm tra bản mới (nhất là trên iPhone); có bản mới thì tự tải lại khi đang ở trang chính
+  let had = !!navigator.serviceWorker.controller, rl = 0;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !rl && onHome()) { rl = 1; location.reload(); } had = true; });
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => {
+    r.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+}
 </script>
 </body>
 </html>
