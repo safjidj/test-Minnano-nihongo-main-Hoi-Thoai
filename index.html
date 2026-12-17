@@ -411,7 +411,7 @@ function home() {
   const pm = el('div', 'menu', '');
   if (S.gifts > 0) pm.append(el('button', 'main bn', '🎁 Mở hộp quà (' + S.gifts + ')', openGift));
   if (!me) pm.append(el('button', '', '✏️ Viết tên để lên bảng xếp hạng', pick));
-  pm.append(el('button', 'main', '🎮 Trò chơi Kanji Sakura', KG.open), el('button', '', '🎒 Bộ sưu tập quà', coll), el('button', '', '⚙️ Cài đặt', settings));
+  pm.append(el('button', 'main', '🎮 Trò chơi Kanji Sakura', KG.open), el('button', 'main', '🎤 Luyện hội thoại Minna (Vai)', () => { location.href = 'hoithoai.html'; }), el('button', '', '🎒 Bộ sưu tập quà', coll), el('button', '', '⚙️ Cài đặt', settings));
   $.append(pm, homeBoard());
   const wr = wrongItems();
   if (wr.length) { const m0 = el('div', 'menu', ''); m0.append(el('button', '', `🔁 Ôn lại các từ sai (${wr.length})`, () => review(wr, home))); $.append(m0); }
