@@ -4,8 +4,25 @@ let ready = null;
 const init = db => ready || (ready = db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, secret_hash TEXT NOT NULL, code_hash TEXT NOT NULL, created_at INTEGER NOT NULL)'),
   db.prepare('CREATE TABLE IF NOT EXISTS xp_log (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, xp INTEGER NOT NULL, lesson INTEGER, mode INTEGER, pct INTEGER, ts INTEGER NOT NULL)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS profiles (player_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)'),
   db.prepare('CREATE INDEX IF NOT EXISTS i_xp_ts ON xp_log(ts)'),
   db.prepare('CREATE INDEX IF NOT EXISTS i_xp_p ON xp_log(player_id)')]));
+// Gộp hồ sơ: điểm, kỷ lục, bộ sưu tập và kết quả từng bài chỉ tăng (lấy lớn nhất / hợp); các mục còn lại lấy bản mới hơn
+const mergeP = (o, n) => {
+  if (!o || !o.s) return n;
+  const nw = (n.t || 0) >= (o.t || 0), N = nw ? n : o, s = {...(nw ? o.s : n.s), ...N.s};
+  s.xp = Math.max(o.s.xp | 0, n.s.xp | 0); s.best = Math.max(o.s.best | 0, n.s.best | 0);
+  s.inv = [...new Set([...(o.s.inv || []), ...(n.s.inv || [])])].sort((a, b) => a - b);
+  const sc = {...(o.scores || {})}; Object.entries(n.scores || {}).forEach(([k, v]) => { const a = sc[k] || [0, 0]; sc[k] = [Math.max(a[0] | 0, v[0] | 0), Math.max(a[1] | 0, v[1] | 0)]; });
+  return {s, scores: sc, wrong: N.wrong || {}, t: Math.max(o.t || 0, n.t || 0)};
+};
+const cleanP = d => {
+  if (!d || typeof d !== 'object' || !d.s || typeof d.s !== 'object') return null;
+  const s = d.s, num = (x, m) => Math.max(0, Math.min(m, x | 0));
+  return {s: {xp: num(s.xp, 1e8), best: num(s.best, 1e9), inv: (Array.isArray(s.inv) ? s.inv : []).filter(x => Number.isInteger(x) && x >= 0 && x < 1000).slice(0, 1000),
+    gifts: num(s.gifts, 1e6), streak: num(s.streak, 1e5), last: String(s.last || '').slice(0, 10), dr: num(s.dr, 1e6), dq: !!s.dq, lh: num(s.lh, 100)},
+    scores: d.scores && typeof d.scores === 'object' ? d.scores : {}, wrong: d.wrong && typeof d.wrong === 'object' ? d.wrong : {}, t: Math.max(0, Math.min(Date.now() + 864e5, +d.t || 0))};
+};
 const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 // Đầu tuần = thứ Hai 00:00 giờ Nhật (JST)
 const weekStart = () => { const J = 9 * 36e5, t = Date.now() + J, dow = (new Date(t).getUTCDay() + 6) % 7; return Math.floor(t / 864e5) * 864e5 - dow * 864e5 - J; };
@@ -46,6 +63,21 @@ export async function onRequest({request, env}) {
     // Không giới hạn XP; chỉ chặn giá trị rác
     const xp = Math.max(0, Math.min(1e6, body.xp | 0));
     await db.prepare('INSERT INTO xp_log (player_id, xp, lesson, mode, pct, ts) VALUES (?,?,?,?,?,?)').bind(body.id, xp, body.lesson | 0, body.mode | 0, body.pct | 0, Date.now()).run();
+    return out({ok: 1});
+  }
+  if (path === 'profile' || path === 'profilesave') {
+    // Hồ sơ của người chơi (cấp độ, bộ sưu tập quà...): chỉ chính người đó (có secret) đọc và ghi được
+    const p = await db.prepare('SELECT secret_hash FROM players WHERE id = ?').bind(String(body.id || '')).first();
+    if (!p || p.secret_hash !== await sha(String(body.secret || ''))) return out({error: 'sai'}, 403);
+    const old = await db.prepare('SELECT data FROM profiles WHERE player_id = ?').bind(body.id).first();
+    let cur = null; try { cur = old ? JSON.parse(old.data) : null; } catch (e) {}
+    if (path === 'profile') {
+      const t = await db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_log WHERE player_id = ?').bind(body.id).first();
+      return out({data: cur, xp: t ? t.xp : 0});
+    }
+    const nu = cleanP(body.data); if (!nu) return out({error: 'invalid'}, 400);
+    const m = JSON.stringify(mergeP(cur, nu)); if (m.length > 150000) return out({error: 'too big'}, 413);
+    await db.prepare('INSERT INTO profiles (player_id, data, updated_at) VALUES (?,?,?) ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(body.id, m, Date.now()).run();
     return out({ok: 1});
   }
   if (path === 'history') {
