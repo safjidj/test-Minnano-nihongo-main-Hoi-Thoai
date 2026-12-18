@@ -215,7 +215,7 @@ function loadS() { try { S = JSON.parse(localStorage.getItem('kq:' + PID())) || 
 const save = () => { S.t = Date.now(); try { localStorage.setItem('kq:' + PID(), JSON.stringify(S)); } catch (e) {} pushSoon(); };
 // ===== Đồng bộ hồ sơ với máy chủ: cấp độ, điểm, hộp quà, bộ sưu tập, chuỗi ngày, kết quả từng bài =====
 // Nhờ vậy đổi máy (iPhone, máy tính, Safari / ứng dụng trên màn hình chính) vẫn thấy đủ dữ liệu của cùng một người chơi.
-const VER = 'v13';
+const VER = 'v14';
 let psT = 0, pOK = '', pLast = 0;
 const onHome = () => !$.classList.contains('kg') && /Học tiếng Nhật/.test(($.querySelector('h1') || {}).textContent || '');
 const profData = () => ({s: {xp: S.xp, best: S.best, inv: S.inv, gifts: S.gifts, streak: S.streak, last: S.last, dr: S.dr, dq: S.dq, lh: S.lh}, scores, wrong, t: S.t || 0});
