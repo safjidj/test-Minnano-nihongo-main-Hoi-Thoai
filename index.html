@@ -215,7 +215,7 @@ function loadS() { try { S = JSON.parse(localStorage.getItem('kq:' + PID())) || 
 const save = () => { S.t = Date.now(); try { localStorage.setItem('kq:' + PID(), JSON.stringify(S)); } catch (e) {} pushSoon(); };
 // ===== Đồng bộ hồ sơ với máy chủ: cấp độ, điểm, hộp quà, bộ sưu tập, chuỗi ngày, kết quả từng bài =====
 // Nhờ vậy đổi máy (iPhone, máy tính, Safari / ứng dụng trên màn hình chính) vẫn thấy đủ dữ liệu của cùng một người chơi.
-const VER = 'v12';
+const VER = 'v13';
 let psT = 0, pOK = '', pLast = 0;
 const onHome = () => !$.classList.contains('kg') && /Học tiếng Nhật/.test(($.querySelector('h1') || {}).textContent || '');
 const profData = () => ({s: {xp: S.xp, best: S.best, inv: S.inv, gifts: S.gifts, streak: S.streak, last: S.last, dr: S.dr, dq: S.dq, lh: S.lh}, scores, wrong, t: S.t || 0});
@@ -595,15 +595,15 @@ function hist(id, name, back) {
     if (!rows.length) { out.innerHTML = '<p class="hint">Chưa có lịch sử học nào được ghi lại.</p>'; return; }
     const days = new Set(rows.map(r => day(r.ts)));
     let wd = 0; for (let i = 0; i < 7; i++) if (days.has(day(Date.now() - i * 864e5))) wd++;
-    const tr = rows.filter(r => day(r.ts) === td), tests = tr.filter(r => r.mode < 3).length;
-    const t7 = rows.filter(r => r.mode < 3 && Date.now() - r.ts < 7 * 864e5), avg = t7.length ? Math.round(t7.reduce((a, r) => a + r.pct, 0) / t7.length) : null;
+    const tr = rows.filter(r => day(r.ts) === td), tests = tr.filter(r => r.mode !== 3).length;
+    const t7 = rows.filter(r => r.mode !== 3 && Date.now() - r.ts < 7 * 864e5), avg = t7.length ? Math.round(t7.reduce((a, r) => a + r.pct, 0) / t7.length) : null;
     let h = `<div class="box" style="margin:8px 0;text-align:left"><b>${tr.length ? `✅ Hôm nay đã học: ${tests} lần kiểm tra/chơi, ${tr.length - tests} lần xem danh sách` : '⚠️ Hôm nay chưa học'}</b><br>📅 7 ngày gần nhất: học ${wd}/7 ngày${avg === null ? '' : `<br>🎯 Điểm trung bình 7 ngày: ${avg}% (${t7.length} lần)`}<br>🕒 Gần nhất: ${new Date(rows[0].ts).toLocaleString('vi-VN', {weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'})}</div>`;
     let cur = '';
     rows.forEach(r => {
       const d = day(r.ts), dt = new Date(r.ts);
       if (d !== cur) { cur = d; h += `<h2>${dt.toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric'})}${d === td ? ' · hôm nay' : ''}</h2>`; }
-      const nm = r.mode === 2 ? '🎮 Trò chơi Kanji' : r.mode < 2 && !r.lesson ? '🔁 Ôn từ sai' : lessonName(r.lesson);
-      const det = r.mode === 3 ? '📖 Xem danh sách' : r.mode === 2 ? `${r.pct}% đúng · +${r.xp} điểm` : `${MODE_N[r.mode] || 'Kiểm tra'}: <b>${r.pct}%</b>${r.pct >= PASS ? ' 🌸' : ''}`;
+      const nm = r.mode >= 4 ? `🎤 Hội thoại Vai ${r.mode === 4 ? 'マイ' : '田中 / 受付'} · Bài ${r.lesson}` : r.mode === 2 ? '🎮 Trò chơi Kanji' : r.mode < 2 && !r.lesson ? '🔁 Ôn từ sai' : lessonName(r.lesson);
+      const det = r.mode >= 4 ? `<b>${r.pct}%</b> đúng${r.pct >= PASS ? ' 🌸' : ''}` : r.mode === 3 ? '📖 Xem danh sách' : r.mode === 2 ? `${r.pct}% đúng · +${r.xp} điểm` : `${MODE_N[r.mode] || 'Kiểm tra'}: <b>${r.pct}%</b>${r.pct >= PASS ? ' 🌸' : ''}`;
       h += `<div class="sc"><span>${dt.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'})} · ${esc(nm)}</span><span>${det}</span></div>`;
     });
     if (rows.length >= 300) h += '<p class="hint">Hiển thị 300 lần học gần nhất.</p>';

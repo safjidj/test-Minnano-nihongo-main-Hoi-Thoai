@@ -1,4 +1,4 @@
-const C = 'sakura-v12', F = ['./', 'index.html', 'vocab.txt', 'giaotiep.txt', 'kanji.txt', 'hoithoai.html', 'hoithoai.txt', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const C = 'sakura-v13', F = ['./', 'index.html', 'vocab.txt', 'giaotiep.txt', 'kanji.txt', 'hoithoai.html', 'hoithoai.txt', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => clients.claim())));
 // Luôn hỏi lại máy chủ (cache: 'no-cache') để iPhone không giữ bản cũ; chỉ dùng bản lưu khi mất mạng
