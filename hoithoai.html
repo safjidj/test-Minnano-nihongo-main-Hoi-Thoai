@@ -16,6 +16,7 @@ a{color:var(--pk)}
 button{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;width:100%;margin-bottom:8px;text-align:left}
 button:focus-visible{outline:3px solid var(--pk)}
 button.c{text-align:center}
+.opt{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;text-align:center}
 button.pk{background:var(--pk);color:#fff;border-color:var(--pk)}
 #st{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;min-height:340px}
 .t{color:var(--sub);font-size:.9rem;text-align:center;margin:0 0 8px}
@@ -98,13 +99,13 @@ function menu(){G++;stopAll();
   st.innerHTML=`<p class="t">Bạn đóng vai <b>${roleName()}</b>. Nghe người kia nói, rồi <b>đọc to</b> một trong 3 câu trả lời — không cần chạm.</p>`
     +`<button id="rl" class="c">🎭 Vai của bạn: <b>${roleName()}</b> · chạm để đổi</button>`
     +(SR?`<button id="tg" class="c">🎤 Tự mở mic sau khi nghe: <b>${AUTO?'Bật':'Tắt'}</b></button>`
-        :`<div class="npc">⚠️ Trình duyệt này không nhận giọng nói. Vẫn chơi được bằng cách chạm chọn. Dùng Chrome, Edge hoặc Safari mới để nói.</div>`)
+        :`<div class="npc">⚠️ Trình duyệt này không nhận giọng nói. Hãy dùng Chrome, Edge hoặc Safari mới để đóng vai và nói.</div>`)
     +sec('N5 · Bài 1–25',0,25)+sec('N4 · Bài 26–50',25,50);
   st.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>run(LS[+b.dataset.i]));
   $('rl').onclick=()=>{ROLE=ROLE==='mai'?'other':'mai';sv('mnnRole',ROLE);menu()};
   const tg=$('tg');if(tg)tg.onclick=()=>{AUTO=!AUTO;sv('mnnMic',AUTO);menu()}}
 
-// --- Chơi một bài: mỗi lượt = người kia nói -> bạn đọc to câu trả lời (hoặc chạm) ---
+// --- Chơi một bài: mỗi lượt = người kia nói -> bạn đọc to câu trả lời ---
 function run(L,i=0,sc=0,ms=[]){G++;const me=G;stopAll();const P=plan(L),T=P.turns;
   if(i>=T.length)return finish(L,sc,ms);
   const t=T[i];let ds=shuf(P.me.filter(x=>x.ja!==t.ja)).slice(0,2);
@@ -115,11 +116,11 @@ function run(L,i=0,sc=0,ms=[]){G++;const me=G;stopAll();const P=plan(L),T=P.turn
   st.innerHTML=`<div class="top"><button id="bk" class="c">← Danh sách bài</button>${t.npc.length?'<button id="rp" class="c">🔊 Nghe lại</button>':''}</div>`
     +`<p class="t">${esc(L.id)} · ${esc(L.title)} · lượt ${i+1}/${T.length} · bạn là <b>${roleName()}</b></p><div class="bar"><i style="width:${i/T.length*100}%"></i></div>`
     +(t.npc.length?bub(t.npc):'<div class="npc" style="color:var(--sub)">🎬 Bạn là người mở lời trước</div>')
-    +`<p class="q">${esc(t.vi)}</p>`+o.map((w,j)=>`<button id="o${j}" class="c">${esc(w.ja)}</button>`).join('')
+    +`<p class="q">${esc(t.vi)}</p>`+o.map((w,j)=>`<div id="o${j}" class="opt">${esc(w.ja)}</div>`).join('')
     +`<div class="hr" id="hr"></div>`+(SR?'<button id="mc" class="c">🎤 Chạm để nói</button>':'');
   const hr=h=>{const e=$('hr');if(e)e.innerHTML=h};
   const mic=on=>{const b=$('mc');if(b)b.textContent=on?'🎙️ Đang nghe...':'🎤 Chạm để nói'};
-  hr(SR?'':'Trình duyệt này không nhận giọng nói. Hãy chạm để chọn.');
+  hr(SR?'':'Trình duyệt này không nhận giọng nói. Hãy dùng Chrome, Edge hoặc Safari mới.');
   const next=()=>run(L,i+1,sc+(g1?1:0),g1?ms:ms.concat([t]));
   const pick=j=>{if(d)return;d=1;abortRC();mic(0);g1=o[j]===t?1:0;
     o.forEach((v,k)=>{if(v===t)$('o'+k).classList.add('ok');else if(k===j)$('o'+k).classList.add('no')});
@@ -129,7 +130,7 @@ function run(L,i=0,sc=0,ms=[]){G++;const me=G;stopAll();const P=plan(L),T=P.turn
       if(i==T.length-1&&P.tail.length){st.insertAdjacentHTML('beforeend',bub(P.tail));
         say(P.tail.map(x=>x.ja).join('　'),()=>{if(me==G)setTimeout(next,700)},oth)}
       else setTimeout(next,700)},!oth)};
-  o.forEach((w,j)=>$('o'+j).onclick=()=>pick(j));
+  // Chỉ chọn đáp án bằng giọng nói: các câu trả lời không bấm được
   // Mic: iPhone hay ngắt phiên nghe ở chỗ ngập ngừng đầu tiên. Vì vậy: ghép chữ của nhiều phiên nghe lại (acc + live),
   // tự mở lại phiên ngay khi bị ngắt, và chỉ chốt đáp án khi bạn im lặng ~1,2 giây (không chốt theo lúc mic ngắt).
   const start=()=>{if(d||!SR||me!=G)return;abortRC();const rc=RC=new SR();
