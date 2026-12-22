@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f06292">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<title>Luyện Đọc ghép từ</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff1f5;--card:#fff;--ink:#4a2433;--sub:#9a6277;--pk:#f06292;--line:#f4c2d3;--ok:#d9f2dc;--no:#fde0dc}
+@media(prefers-color-scheme:dark){:root{--bg:#2a1420;--card:#3a1d2c;--ink:#ffeef4;--sub:#e0a9bd;--pk:#ff8fb3;--line:#6a3550;--ok:#1f4a33;--no:#4a2428}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",sans-serif}
+main{max-width:560px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom))}
+h1{color:var(--pk);text-align:center;font-size:1.3rem;margin:4px 0}
+h2{font-size:1rem;color:var(--pk);margin:16px 0 8px}
+a{color:var(--pk)}
+button{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;width:100%;margin-bottom:8px;text-align:left}
+button:focus-visible{outline:3px solid var(--pk)}
+button.c{text-align:center}
+.opt{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;text-align:center}
+button.pk{background:var(--pk);color:#fff;border-color:var(--pk)}
+#st{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;min-height:340px}
+.t{color:var(--sub);font-size:.9rem;text-align:center;margin:0 0 8px}
+.big{font-size:4rem;text-align:center;line-height:1.2}
+.q{font-size:1.1rem;text-align:center;font-weight:700;margin:8px 0 12px}
+.npc{background:var(--bg);border-radius:14px;padding:10px 14px;margin:8px 0}
+.npc small{color:var(--sub);margin-right:4px}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:var(--pk);transition:width .4s}
+.ok{background:var(--ok)!important}.no{background:var(--no)!important}
+.sh{animation:sh .3s}
+@keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.opt{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;font-size:1.15rem}
+.pool{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.ans{min-height:3.4em;border:2px dashed var(--line);border-radius:12px;padding:10px;text-align:center;font-size:1.2rem}
+.hr{text-align:center;min-height:2.6em;font-size:.9rem;color:var(--sub);margin:4px 0}
+.top{display:flex;justify-content:space-between;gap:8px}.top button{width:auto;padding:4px 12px;margin:0 0 8px}
+@media(prefers-reduced-motion:reduce){.sh{animation:none}.bar i{transition:none}}
+</style></head><body><main>
+<h1>🧩 Luyện Đọc ghép từ</h1>
+<p class="t">Minna no Nihongo bài 1–50 · <a href="index.html">← Về trang chính</a></p>
+<div id="st"><p class="t">Đang tải hội thoại...</p></div>
+<script>
+const $=id=>document.getElementById(id),st=$('st');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuf=a=>a.slice().sort(()=>Math.random()-.5);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const MALE=/ichiro|otoya|keita|takumi|hattori|ryu|male|男/i,FEM=/kyoko|nanami|haruka|mizuki|sayaka|o-ren|ayumi|female|女/i;
+const lg=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// ROLE: 'mai' = bạn đóng vai マイ; 'other' = bạn đóng vai 田中 / 受付 (đổi trong Cài đặt của trang chính hoặc ở menu này)
+let LS=[],G=0,SK=0,RC=null,BEST=lg('mnnVai',{}),AUTO=lg('mnnMic',true),ROLE=lg('mnnRole','mai')==='other'?'other':'mai';
+const isMe=x=>ROLE==='mai'?x.sp==='マイ':x.sp!=='マイ';
+const bkey=L=>ROLE==='mai'?L.id:L.id+':o';
+
+// --- Nhật ký học: gửi kết quả lên máy chủ như trang chính (mode 4 = vai マイ, mode 5 = vai 田中 / 受付; lesson = số bài 1–50).
+// Dùng chung hàng đợi 'pend' và người chơi của trang chính; mất mạng thì giữ lại và trang chính tự gửi sau.
+const lj=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const savePend=q=>{try{localStorage.setItem('pend',JSON.stringify(q.slice(-200)))}catch(e){}};
+function flush(){const q=lj('pend',[]);if(!q.length)return;savePend([]);const PL=lj('players',[]),me=lj('player',null);
+  q.forEach(x=>{const keep=()=>savePend(lj('pend',[]).concat([x])),p=PL.find(y=>y.id===x.pid)||(!x.pid&&me);
+    if(!p){keep();return}
+    const {pid,...b}=x;
+    fetch('/api/score',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:p.id,secret:p.secret,...b})})
+      .then(r=>{if(r.status>=500)keep()}).catch(keep)})}
+function logVai(L,pct,xp){const me=lj('player',null);
+  savePend(lj('pend',[]).concat([{lesson:parseInt(L.id.replace(/\D/g,''),10)||0,mode:ROLE==='mai'?4:5,pct,xp,pid:me&&me.id}]));flush();return !!me}
+
+// --- So khớp giọng nói: bỏ dấu câu, đổi katakana -> hiragana, tính độ giống (Levenshtein) ---
+const nm=s=>s.replace(/[\s。、？！?!,.・]/g,'').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+function sim(a,b){a=nm(a);b=nm(b);const m=a.length,n=b.length;if(!m||!n)return 0;let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=c}
+  return 1-p[n]/Math.max(m,n)}
+
+// --- Giọng đọc: nam (田中/受付) hoặc nữ (マイ). cb chỉ chạy nếu chưa có câu đọc mới hơn ---
+function say(t,cb,fem){const k=++SK;let f=0;const fin=()=>{if(!f){f=1;if(k===SK&&cb)cb()}};
+  try{const s=speechSynthesis,u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=.85;
+    const vs=s.getVoices().filter(v=>/^ja/i.test(v.lang));
+    if(fem){const m=vs.find(v=>FEM.test(v.name));if(m)u.voice=m;else{if(vs[0])u.voice=vs[0];u.pitch=1.15}}
+    else{const m=vs.find(v=>MALE.test(v.name));if(m)u.voice=m;else{if(vs[0])u.voice=vs[0];u.pitch=.6}}
+    u.onend=fin;u.onerror=fin;s.cancel();setTimeout(()=>s.speak(u),80);setTimeout(fin,t.length*300+2500)}catch(e){fin()}}
+const stopAll=()=>{SK++;try{speechSynthesis.cancel()}catch(e){}abortRC()};
+function abortRC(){const r=RC;RC=null;try{r&&r.abort()}catch(e){}}
+const shake=el=>{if(!el)return;el.classList.remove('sh');void el.offsetWidth;el.classList.add('sh')};
+
+// --- Đọc hoithoai.txt: "# M1|tên" rồi các dòng "người nói|câu|gợi ý tiếng Việt|cách đọc" ---
+function parse(t){const o=[];let c=null;
+  for(let l of t.split(/\r?\n/)){l=l.trim();if(!l||l.startsWith('//'))continue;
+    if(l[0]=='#'){const p=l.slice(1).split('|');c={id:p[0].trim(),title:(p[1]||'').trim(),lines:[]};o.push(c);continue}
+    const p=l.split('|').map(s=>s.trim());if(c&&p.length>=4&&p[1])c.lines.push({sp:p[0],ja:p[1],vi:p[2],r:p[3]})}
+  return o.filter(x=>x.lines.length)}
+// Chia câu thành 2–4 mảnh, không cắt giữa một cụm chữ Hán
+const KJ=/[一-龯々〆ヶ]+/g;
+function split(s){
+  const seg=window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('ja',{granularity:'word'}).segment(s)].map(x=>x.segment):(s.match(/[一-龯々]+|[ァ-ヶー]+|[ぁ-ん]+|./g)||[]);
+  const u=[];let prev='';
+  for(const w of seg){const punct=/^[。、？！?!\s]+$/.test(w);
+    const brk=!u.length||(!punct&&(/[、。？！]$/.test(prev)||/^(は|が|を|に|で|へ|も|と|の|から|まで)$/.test(prev)||(/^[一-龯ァ-ヶ0-9]/.test(w)&&!/[一-龯ァ-ヶー0-9おご]$/.test(prev))));
+    if(brk)u.push(w);else u[u.length-1]+=w;prev=w}
+  const n=s.length<12?2:s.length<20?3:4;
+  while(u.length>n){let b=0;for(let i=1;i<u.length-1;i++)if(u[i].length+u[i+1].length<u[b].length+u[b+1].length)b=i;u.splice(b,2,u[b]+u[b+1])}
+  return u}
+// Cách đọc của từng mảnh: khớp câu chữ Hán với câu hiragana
+function readings(x,c){const q=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const nr=v=>v.replace(/[\s・]/g,'').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+  const m=nr(x.r).match(new RegExp('^'+nr(x.ja).split(KJ).map(q).join('(.+?)')+'$'));let g=1;
+  return c.map(t=>m?nr(t).replace(KJ,k=>m[g++]||k):t)}
+function menu(){G++;stopAll();
+  const sec=(n,a,b)=>`<h2>${n}</h2>`+LS.map((L,i)=>i>=a&&i<b?`<button data-i="${i}">${esc(L.id)} · ${esc(L.title)} <span style="color:var(--sub)">· ${L.lines.length} câu</span></button>`:'').join('');
+  st.innerHTML=`<p class="t">Đọc to các mảnh <b>theo đúng thứ tự</b> để ghép thành câu. Chỉ trả lời bằng giọng nói.</p>`
+    +(SR?'':'<div class="npc">⚠️ Trình duyệt này không nhận giọng nói. Hãy dùng Chrome, Edge hoặc Safari mới.</div>')+sec('N5 · Bài 1–25',0,25)+sec('N4 · Bài 26–50',25,50);
+  st.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>run(LS[+b.dataset.i]))}
+function run(L,i=0,first=0){let miss=0;G++;const me=G;stopAll();
+  if(i>=L.lines.length)return finish(L,first);
+  const x=L.lines[i],c=split(x.ja),rd=readings(x,c);let p=0,done=0,tm=0,heard='';
+  let ord=shuf(c.map((_,j)=>j));if(c.length>1&&ord.every((v,j)=>v===j))ord.push(ord.shift());
+  st.innerHTML=`<div class="top"><button id="bk" class="c">← Danh sách bài</button></div>`
+    +`<p class="t">${esc(L.id)} · ${esc(L.title)} · câu ${i+1}/${L.lines.length}</p><div class="bar"><i style="width:${i/L.lines.length*100}%"></i></div>`
+    +`<p class="q">${esc(x.vi)}</p><div class="ans" id="an"></div><div class="pool">${ord.map(j=>`<div class="opt" id="c${j}">${esc(c[j])}</div>`).join('')}</div>`
+    +`<div class="hr" id="hr"></div>`+(SR?'<button id="mc" class="c">🎤 Chạm để nói</button>':'');
+  const hr=h=>{const e=$('hr');if(e)e.innerHTML=h},mic=on=>{const e=$('mc');if(e)e.textContent=on?'🎙️ Đang nghe...':'🎤 Chạm để nói'};
+  const next=n=>{if(me==G)run(L,i+1,n)};
+  const judge=()=>{clearTimeout(tm);if(done||me!=G||!heard)return;let best=0,bk=0;
+    for(let k=1;p+k<=c.length;k++){const s=Math.max(sim(heard,c.slice(p,p+k).join('')),sim(heard,rd.slice(p,p+k).join('')));if(s>=best){best=s;bk=k}}
+    if(best>=(miss<3?.6:.45)){for(let k=0;k<bk;k++,p++){$('c'+p).style.visibility='hidden'}$('an').textContent=c.slice(0,p).join('');hr('✅ Đúng, đọc tiếp nhé')}
+    else{miss++;hr(`Nghe được: <b>${esc(heard)}</b> · chưa đúng mảnh tiếp theo`);shake($('an'))}
+    heard='';abortRC();
+    if(p>=c.length){done=1;mic(0);$('an').textContent=x.ja;$('an').classList.add('ok');hr('🌸 Ghép đúng rồi!<br>'+esc(x.r));say(x.ja,()=>setTimeout(()=>next(first+(miss?0:1)),900),x.sp==='マイ')}
+    else setTimeout(listen,300)};
+  const listen=()=>{if(done||!SR||me!=G)return;abortRC();const rc=RC=new SR();rc.lang='ja-JP';rc.continuous=true;rc.interimResults=true;
+    rc.onresult=e=>{if(me!=G||RC!==rc)return;heard=[...e.results].map(r=>r[0].transcript).join('');hr('🎙️ <b>'+esc(heard)+'</b>');clearTimeout(tm);tm=setTimeout(judge,1000)};
+    rc.onerror=e=>{if(RC===rc&&/not-allowed/.test(e.error)){RC=null;mic(0);hr('Chưa cho phép micro. Hãy bật quyền micro rồi chạm 🎤.')}};
+    rc.onend=()=>{if(me!=G||done||RC!==rc)return;if(heard)judge();else{RC=null;mic(0);hr('Chạm 🎤 để nói tiếp')}};
+    try{rc.start();mic(1)}catch(e){mic(0)}};
+  $('bk').onclick=()=>{if(i)save(L,i,first);menu()};
+  if(SR){$('mc').onclick=listen;if(AUTO)setTimeout(listen,600)}}
+// Mỗi câu ghép xong được 50 điểm; pct = tỉ lệ câu đúng ngay lần đầu
+function save(L,n,first){const who=lj('player',null);
+  savePend(lj('pend',[]).concat([{lesson:parseInt(L.id.slice(1),10)||0,mode:6,pct:Math.round(first*100/n),xp:n*50,pid:who&&who.id}]));flush();return who}
+function finish(L,first){const n=L.lines.length,who=save(L,n,first);
+  st.innerHTML=`<div class="big">${first/n>=.9?'🌸':'💪'}</div><div class="q">${esc(L.id)} · ${n} câu · đúng ngay ${first} · +${n*50} điểm</div>`
+    +(who?'<p class="t">📜 Đã ghi vào nhật ký học</p>':'<p class="t">⚠️ Hãy viết tên ở trang chính để điểm được gửi.</p>')
+    +'<button id="a1" class="c pk">🔁 Làm lại bài này</button><button id="a2" class="c">📋 Danh sách bài</button>';
+  $('a1').onclick=()=>run(L);$('a2').onclick=menu}
+flush();
+fetch('hoithoai.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{LS=parse(t);menu()}).catch(()=>{st.innerHTML='<p class="t">Chưa tải được hoithoai.txt</p>'});
+</script></main></body></html>

@@ -59,8 +59,8 @@ function flush(){const q=lj('pend',[]);if(!q.length)return;savePend([]);const PL
     const {pid,...b}=x;
     fetch('/api/score',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:p.id,secret:p.secret,...b})})
       .then(r=>{if(r.status>=500)keep()}).catch(keep)})}
-function logVai(L,pct){const me=lj('player',null);
-  savePend(lj('pend',[]).concat([{lesson:parseInt(L.id.replace(/\D/g,''),10)||0,mode:ROLE==='mai'?4:5,pct,xp:0,pid:me&&me.id}]));flush();return !!me}
+function logVai(L,pct,xp){const me=lj('player',null);
+  savePend(lj('pend',[]).concat([{lesson:parseInt(L.id.replace(/\D/g,''),10)||0,mode:ROLE==='mai'?4:5,pct,xp,pid:me&&me.id}]));flush();return !!me}
 
 // --- So khớp giọng nói: bỏ dấu câu, đổi katakana -> hiragana, tính độ giống (Levenshtein) ---
 const nm=s=>s.replace(/[\s。、？！?!,.・]/g,'').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
@@ -166,7 +166,7 @@ function run(L,i=0,sc=0,ms=[]){G++;const me=G;stopAll();const P=plan(L),T=P.turn
   if(t.npc.length){$('rp').onclick=()=>{abortRC();mic(0);say(npcTxt,go,oth)};say(npcTxt,go,oth)}else go()}
 
 function finish(L,sc,ms){const n=plan(L).turns.length,pc=sc/n,s=pc>=.9?3:pc>=.6?2:1,idx=LS.indexOf(L);
-  BEST[bkey(L)]=Math.max(BEST[bkey(L)]||0,s);sv('mnnVai',BEST);const logged=logVai(L,Math.round(pc*100));
+  BEST[bkey(L)]=Math.max(BEST[bkey(L)]||0,s);sv('mnnVai',BEST);const logged=logVai(L,Math.round(pc*100),sc*50);
   st.innerHTML=`<div class="big">${pc>=.9?'🌸':pc>=.6?'👍':'💪'}</div><div class="q">${esc(L.id)} · ${roleName()} · ${sc}/${n} · ${'⭐'.repeat(s)}</div>`
     +(logged?'<p class="t">📜 Đã ghi vào nhật ký học</p>':'<p class="t">⚠️ Chưa có tên người chơi nên chưa lên nhật ký. Hãy viết tên ở trang chính, kết quả sẽ tự được gửi.</p>')
     +(ms.length?'<p class="t">Câu cần ôn:</p>'+ms.map(x=>`<div class="npc" style="font-size:.9rem">${esc(x.vi)}<br><b>${esc(x.ja)}</b><br><span style="color:var(--sub)">${esc(x.r)}</span></div>`).join(''):'<p class="t">Hoàn hảo!</p>')

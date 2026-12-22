@@ -459,7 +459,7 @@ function home() {
   const pm = el('div', 'menu', '');
   if (S.gifts > 0) pm.append(el('button', 'main bn', '🎁 Mở hộp quà (' + S.gifts + ')', openGift));
   if (!me) pm.append(el('button', '', '✏️ Viết tên để lên bảng xếp hạng', pick));
-  pm.append(el('button', 'main', '🎮 Trò chơi Kanji Sakura', KG.open), el('button', 'main', '🎤 Luyện hội thoại Minna (Vai)', () => { location.href = 'hoithoai.html'; }), el('button', '', '🎒 Bộ sưu tập quà', coll), el('button', '', '⚙️ Cài đặt', settings));
+  pm.append(el('button', 'main', '🎮 Trò chơi Kanji Sakura', KG.open), el('button', 'main', '🎤 Luyện hội thoại Minna (Vai)', () => { location.href = 'hoithoai.html'; }), el('button', 'main', '🧩 Luyện Đọc ghép từ', () => { location.href = 'ghep.html'; }), el('button', '', '🎒 Bộ sưu tập quà', coll), el('button', '', '⚙️ Cài đặt', settings));
   $.append(pm, homeBoard());
   const wr = wrongItems();
   if (wr.length) { const m0 = el('div', 'menu', ''); m0.append(el('button', '', `🔁 Ôn lại các từ sai (${wr.length})`, () => review(wr, home))); $.append(m0); }
@@ -602,8 +602,8 @@ function hist(id, name, back) {
     rows.forEach(r => {
       const d = day(r.ts), dt = new Date(r.ts);
       if (d !== cur) { cur = d; h += `<h2>${dt.toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric'})}${d === td ? ' · hôm nay' : ''}</h2>`; }
-      const nm = r.mode >= 4 ? `🎤 Hội thoại Vai ${r.mode === 4 ? 'マイ' : '田中 / 受付'} · Bài ${r.lesson}` : r.mode === 2 ? '🎮 Trò chơi Kanji' : r.mode < 2 && !r.lesson ? '🔁 Ôn từ sai' : lessonName(r.lesson);
-      const det = r.mode >= 4 ? `<b>${r.pct}%</b> đúng${r.pct >= PASS ? ' 🌸' : ''}` : r.mode === 3 ? '📖 Xem danh sách' : r.mode === 2 ? `${r.pct}% đúng · +${r.xp} điểm` : `${MODE_N[r.mode] || 'Kiểm tra'}: <b>${r.pct}%</b>${r.pct >= PASS ? ' 🌸' : ''}`;
+      const nm = r.mode === 6 ? `🧩 Đọc ghép từ · Bài ${r.lesson}` : r.mode >= 4 ? `🎤 Hội thoại Vai ${r.mode === 4 ? 'マイ' : '田中 / 受付'} · Bài ${r.lesson}` : r.mode === 2 ? '🎮 Trò chơi Kanji' : r.mode < 2 && !r.lesson ? '🔁 Ôn từ sai' : lessonName(r.lesson);
+      const det = r.mode >= 4 ? `<b>${r.pct}%</b> đúng${r.pct >= PASS ? ' 🌸' : ''}${r.xp ? ` · +${r.xp} điểm` : ''}` : r.mode === 3 ? '📖 Xem danh sách' : r.mode === 2 ? `${r.pct}% đúng · +${r.xp} điểm` : `${MODE_N[r.mode] || 'Kiểm tra'}: <b>${r.pct}%</b>${r.pct >= PASS ? ' 🌸' : ''}`;
       h += `<div class="sc"><span>${dt.toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'})} · ${esc(nm)}</span><span>${det}</span></div>`;
     });
     if (rows.length >= 300) h += '<p class="hint">Hiển thị 300 lần học gần nhất.</p>';
